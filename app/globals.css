@@ -1,0 +1,215 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --color-background: var(--background);
+  --color-surface: var(--surface);
+  --color-surface-hover: var(--surface-hover);
+  --color-surface-border: var(--surface-border);
+  --color-ink: var(--ink);
+  --color-ink-muted: var(--ink-muted);
+  --color-ink-subtle: var(--ink-subtle);
+  --color-card: var(--card);
+  --color-card-border: var(--card-border);
+  --color-badge-bg: var(--badge-bg);
+  --color-badge-text: var(--badge-text);
+  --color-accent: var(--accent);
+}
+
+:root {
+  /* =========================================================================
+     DESIGN TOKENS (Patrick Ofilada Portfolio Reference - Luminance Family)
+     ========================================================================= */
+
+  /* Background: near-white stone surface (#fafaf9 family) */
+  --background: oklch(0.985 0.003 85);
+  --surface: oklch(0.965 0.004 85);
+  --surface-hover: oklch(0.945 0.006 85);
+  --surface-border: oklch(0.90 0.006 85);
+
+  /* Ink: High-contrast primary text against background */
+  --ink: oklch(0.20 0.015 60);
+  --ink-muted: oklch(0.48 0.018 60);
+  --ink-subtle: oklch(0.66 0.015 60);
+
+  /* Card and UI Elements */
+  --card: oklch(0.995 0.002 85);
+  --card-border: oklch(0.91 0.006 85);
+  --badge-bg: oklch(0.94 0.005 85);
+  --badge-text: oklch(0.32 0.015 60);
+  --accent: oklch(0.45 0.14 255);
+  --accent-subtle: oklch(0.95 0.02 255);
+  --success: oklch(0.60 0.16 145);
+  --live-pulse: oklch(0.65 0.20 142);
+
+  /* Fonts */
+  --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Inter", Helvetica, Arial, sans-serif;
+  --font-mono: ui-monospace, "JetBrains Mono", "SF Mono", Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+
+  /* Spacing scale: 4 / 8 / 12 / 16 / 24 / 32 / 48 / 64 */
+  --space-4: 0.25rem;
+  --space-8: 0.5rem;
+  --space-12: 0.75rem;
+  --space-16: 1rem;
+  --space-24: 1.5rem;
+  --space-32: 2rem;
+  --space-48: 3rem;
+  --space-64: 4rem;
+
+  /* Radii: pill-shaped chat bubbles (full radius), card corners (12-16px) */
+  --radius-bubble: 9999px;
+  --radius-card: 14px;
+  --radius-sm: 8px;
+
+  /* Animation Timings */
+  --timing-thinking: 400ms;
+  --timing-stream-token: 30ms;
+  --timing-expand: 500ms;
+  --timing-hover: 200ms;
+  --ease-expand: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.dark {
+  /* Dark mode surface family */
+  --background: oklch(0.18 0.01 60);
+  --surface: oklch(0.22 0.012 60);
+  --surface-hover: oklch(0.26 0.014 60);
+  --surface-border: oklch(0.29 0.012 60);
+
+  --ink: oklch(0.96 0.005 85);
+  --ink-muted: oklch(0.70 0.015 85);
+  --ink-subtle: oklch(0.50 0.015 85);
+
+  --card: oklch(0.21 0.012 60);
+  --card-border: oklch(0.30 0.012 60);
+  --badge-bg: oklch(0.27 0.012 60);
+  --badge-text: oklch(0.88 0.01 85);
+  --accent: oklch(0.72 0.14 250);
+  --accent-subtle: oklch(0.26 0.03 250);
+  --success: oklch(0.72 0.16 145);
+  --live-pulse: oklch(0.72 0.20 142);
+}
+
+body {
+  background-color: var(--background);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  margin: 0;
+  padding: 0;
+  min-height: 100vh;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.font-mono {
+  font-family: var(--font-mono);
+}
+
+/* Cursor Blink Keyframe */
+@keyframes cursorBlink {
+  0%, 49% {
+    opacity: 1;
+  }
+  50%, 100% {
+    opacity: 0;
+  }
+}
+
+.chat-cursor {
+  display: inline-block;
+  width: 2px;
+  height: 1.15em;
+  vertical-align: -0.15em;
+  background-color: var(--ink);
+  margin-left: 2px;
+  animation: cursorBlink 1s infinite steps(2, start);
+}
+
+/* Micro-interaction hover ripples and scale */
+.chip-interactive {
+  transition: transform var(--timing-hover) ease, background-color var(--timing-hover) ease, border-color var(--timing-hover) ease;
+}
+
+.chip-interactive:hover {
+  transform: scale(1.05);
+}
+
+.chip-interactive:active {
+  transform: scale(0.98);
+}
+
+/* Card hover lift */
+.card-lift {
+  transition: transform var(--timing-hover) ease, box-shadow var(--timing-hover) ease, border-color var(--timing-hover) ease;
+}
+
+.card-lift:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 24px -4px rgba(0, 0, 0, 0.06);
+  border-color: var(--ink-muted);
+}
+
+/* Strict Reduced-Motion Override */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Hide scrollbars while retaining scroll functionality */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Explicit fallback utilities for CSS variables */
+.text-\[var\(--ink\)\] {
+  color: var(--ink) !important;
+}
+.text-\[var\(--ink-muted\)\] {
+  color: var(--ink-muted) !important;
+}
+.text-\[var\(--ink-subtle\)\] {
+  color: var(--ink-subtle) !important;
+}
+.bg-\[var\(--background\)\] {
+  background-color: var(--background) !important;
+}
+.bg-\[var\(--surface\)\] {
+  background-color: var(--surface) !important;
+}
+.border-\[var\(--surface-border\)\] {
+  border-color: var(--surface-border) !important;
+}
+.border-\[var\(--card-border\)\] {
+  border-color: var(--card-border) !important;
+}
+
+/* Hide Next.js dev indicator / badge */
+script[data-nextjs-dev-overlay],
+nextjs-portal,
+next-dev-overlay,
+next-route-announcer,
+[data-nextjs-dev-overlay],
+[data-nextjs-toast],
+#nextjs-dev-overlay {
+  display: none !important;
+  opacity: 0 !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+  position: absolute !important;
+  width: 0 !important;
+  height: 0 !important;
+  overflow: hidden !important;
+  clip: rect(0, 0, 0, 0) !important;
+  clip-path: inset(50%) !important;
+}

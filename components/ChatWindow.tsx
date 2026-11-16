@@ -1,0 +1,313 @@
+"use client";
+
+import React, { useState, useEffect } from "react";
+import { motion, AnimatePresence } from "framer-motion";
+import { ArrowUp, Sun, Moon, Volume2, VolumeX } from "lucide-react";
+import {
+  ThinkingTrace,
+  VIDEO_THINKING_STEPS,
+} from "@/components/ThinkingStep";
+import { StreamedIntro } from "@/components/StreamedIntro";
+import { WorkHistory } from "@/components/WorkHistory";
+import { LiveVisitorsMap } from "@/components/LiveVisitorsMap";
+import { StatusFooter } from "@/components/StatusFooter";
+import { PORTFOLIO_CONFIG } from "@/data/portfolio-config";
+import { sound } from "@/lib/sound";
+import { cn } from "@/lib/utils";
+
+export function ChatWindow() {
+  // Theme & Mute states
+  const [isDark, setIsDark] = useState<boolean>(false);
+  const [isMuted, setIsMuted] = useState<boolean>(false);
+
+  useEffect(() => {
+    if (isDark) {
+      document.documentElement.classList.add("dark");
+    } else {
+      document.documentElement.classList.remove("dark");
+    }
+  }, [isDark]);
+
+  const toggleMute = () => {
+    const next = !isMuted;
+    setIsMuted(next);
+    sound.isMuted = next;
+    if (!next) sound.playPop();
+  };
+
+  // ---------------------------------------------------------------------------
+  // TIMELINE-COORDINATED ANIMATION STAGES
+  // ---------------------------------------------------------------------------
+  const [currentStepIndex, setCurrentStepIndex] = useState<number>(0);
+  const [isThinkingComplete, setIsThinkingComplete] = useState<boolean>(false);
+  const [isTraceOpen, setIsTraceOpen] = useState<boolean>(true);
+
+  // Synchronized element visibilities
+  const [showPhoto, setShowPhoto] = useState<boolean>(false);
+  const [isIntroStarted, setIsIntroStarted] = useState<boolean>(false);
+  const [showVisitorBadge, setShowVisitorBadge] = useState<boolean>(false);
+  const [showWorldMap, setShowWorldMap] = useState<boolean>(false);
+  const [showInputArea, setShowInputArea] = useState<boolean>(false);
+
+  // View state: 'home' vs 'experience'
+  const [activeView, setActiveView] = useState<"home" | "experience">("home");
+  const [inputValue, setInputValue] = useState<string>("show me your work");
+  const [userSubmittedPrompt, setUserSubmittedPrompt] = useState<string>("show me your work");
+  const [isInputHovered, setIsInputHovered] = useState<boolean>(false);
+
+  // Keyboard shortcut: Esc to go back
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && activeView === "experience") {
+        sound.playPop();
+        setActiveView("home");
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [activeView]);
+
+  // Synchronized opening sequence engine
+  useEffect(() => {
+    if (isThinkingComplete) return;
+
+    const stepTimings = [500, 400, 900, 700, 500, 200];
+    const currentDelay = stepTimings[currentStepIndex] || 500;
+
+    const timer = setTimeout(() => {
+      sound.playPop();
+
+      if (currentStepIndex === 0) {
+        setShowPhoto(true);
+      } else if (currentStepIndex === 1) {
+        setIsIntroStarted(true);
+      } else if (currentStepIndex === 2) {
+        setShowVisitorBadge(true);
+      } else if (currentStepIndex === 3) {
+        setShowWorldMap(true);
+      } else if (currentStepIndex === 4) {
+        setShowInputArea(true);
+      }
+
+      if (currentStepIndex < VIDEO_THINKING_STEPS.length - 1) {
+        setCurrentStepIndex((prev) => prev + 1);
+      } else {
+        sound.playChime();
+        setIsThinkingComplete(true);
+        setIsTraceOpen(false);
+      }
+    }, currentDelay);
+
+    return () => clearTimeout(timer);
+  }, [currentStepIndex, isThinkingComplete]);
+
+  // Replay handler
+  const handleReplay = () => {
+    sound.playPop();
+    setCurrentStepIndex(0);
+    setIsThinkingComplete(false);
+    setIsTraceOpen(true);
+    setShowPhoto(false);
+    setIsIntroStarted(false);
+    setShowVisitorBadge(false);
+    setShowWorldMap(false);
+    setShowInputArea(false);
+    setActiveView("home");
+    setInputValue("show me your work");
+  };
+
+  const handlePromptSubmit = (promptText = inputValue) => {
+    const query = promptText.trim() || "show me your work";
+    sound.playChime();
+    setUserSubmittedPrompt(query);
+    setActiveView("experience");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  return (
+    <div
+      className={cn(
+        "relative min-h-screen flex flex-col justify-between pt-8 sm:pt-12 pb-10 mx-auto w-full transition-all duration-300",
+        activeView === "home" ? "max-w-2xl px-4 sm:px-6" : "w-full overflow-x-hidden"
+      )}
+    >
+      {/* Floating Utilities in Top Corner */}
+      <div className="fixed top-4 right-4 sm:top-6 sm:right-6 z-50 flex items-center gap-1 bg-[var(--surface)]/80 backdrop-blur-xs border border-[var(--surface-border)] rounded-full px-2 py-1 shadow-2xs">
+        <button
+          type="button"
+          onClick={toggleMute}
+          className="p-1 rounded-full text-[var(--ink-muted)] hover:text-[var(--ink)] transition-colors focus:outline-none cursor-pointer"
+          title={isMuted ? "Unmute audio" : "Mute audio"}
+          aria-label="Toggle audio"
+        >
+          {isMuted ? <VolumeX className="w-3.5 h-3.5" /> : <Volume2 className="w-3.5 h-3.5" />}
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            sound.playPop();
+            setIsDark((p) => !p);
+          }}
+          className="p-1 rounded-full text-[var(--ink-muted)] hover:text-[var(--ink)] transition-colors focus:outline-none cursor-pointer"
+          title={isDark ? "Light mode" : "Dark mode"}
+          aria-label="Toggle theme"
+        >
+          {isDark ? <Sun className="w-3.5 h-3.5" /> : <Moon className="w-3.5 h-3.5" />}
+        </button>
+      </div>
+
+      {/* DYNAMIC VIEW ROUTER */}
+      <AnimatePresence mode="wait">
+        {activeView === "home" ? (
+          /* VIEW 1: HOME CHAT WINDOW (Compact max-w-2xl, Thought for 3s anchored at top) */
+          <motion.main
+            key="home-view"
+            initial={{ opacity: 0, filter: "blur(6px)" }}
+            animate={{ opacity: 1, filter: "blur(0px)" }}
+            exit={{
+              opacity: 0,
+              filter: "blur(8px)",
+              y: -12,
+              transition: { duration: 0.35, ease: [0.2, 0.8, 0.2, 1] },
+            }}
+            className="w-full flex-1 flex flex-col justify-start space-y-5"
+          >
+            {/* 1. INITIAL THINKING SEQUENCE */}
+            <ThinkingTrace
+              currentStepIndex={currentStepIndex}
+              isCompleted={isThinkingComplete}
+              isOpen={isTraceOpen}
+              onToggleOpen={() => {
+                sound.playPop();
+                setIsTraceOpen((p) => !p);
+              }}
+              onReplay={handleReplay}
+              elapsedSeconds={3.0}
+            />
+
+            {/* 2. STREAMED INTRO & PHOTO WITH 11 HERE BADGE */}
+            <StreamedIntro
+              isStarted={isIntroStarted}
+              showPhoto={showPhoto}
+              showVisitorCount={showVisitorBadge}
+              visitorCount={11}
+              data={{
+                avatarUrl: PORTFOLIO_CONFIG.intro.avatarUrl,
+                avatarInitials: PORTFOLIO_CONFIG.intro.avatarInitials,
+                avatarAlt: PORTFOLIO_CONFIG.intro.avatarAlt,
+                avatarGreetings: PORTFOLIO_CONFIG.intro.avatarGreetings,
+                namePlaceholder: PORTFOLIO_CONFIG.intro.name,
+                rolePlaceholder: PORTFOLIO_CONFIG.intro.role,
+                locationPlaceholder: PORTFOLIO_CONFIG.intro.location,
+                currentPositionPlaceholder: PORTFOLIO_CONFIG.intro.currentPosition,
+                companyPlaceholder: PORTFOLIO_CONFIG.intro.company,
+                companyUrl: PORTFOLIO_CONFIG.intro.companyUrl,
+                yearPlaceholder: PORTFOLIO_CONFIG.intro.experienceStartYear,
+                audiencePlaceholder: PORTFOLIO_CONFIG.intro.targetAudience,
+                problemPlaceholder: PORTFOLIO_CONFIG.intro.coreProblem,
+                outcomePlaceholder: PORTFOLIO_CONFIG.intro.deliveredOutcome,
+                headingText: PORTFOLIO_CONFIG.intro.headingText,
+                subheadingText: PORTFOLIO_CONFIG.intro.subheadingText,
+                paragraphText: PORTFOLIO_CONFIG.intro.paragraphText,
+              }}
+            />
+
+            {/* 3. DOTTED WORLD MAP IN MAIN STREAM */}
+            <LiveVisitorsMap isVisible={showWorldMap} totalVisitors={254} totalCountries={15} />
+
+            {/* 4. PROMPT INPUT BAR WITH PEEKING TABS & TEAL ARROW BUTTON */}
+            {showInputArea && (
+              <div
+                className="pt-4 space-y-2 relative"
+                onMouseEnter={() => setIsInputHovered(true)}
+                onMouseLeave={() => setIsInputHovered(false)}
+              >
+                {/* Peeking Tabs Behind Input Bar */}
+                <div
+                  className={cn(
+                    "flex items-center gap-2 px-4 transition-all duration-300",
+                    isInputHovered ? "opacity-100 -translate-y-1" : "opacity-0 translate-y-2 pointer-events-none"
+                  )}
+                >
+                  <button
+                    type="button"
+                    onClick={() => handlePromptSubmit("Tell me about Linaraya")}
+                    className="px-2.5 py-1 text-[11px] font-mono rounded-t-md border-t border-x border-[var(--surface-border)] bg-[var(--surface)] text-[var(--ink-muted)] hover:text-[var(--ink)] cursor-pointer"
+                  >
+                    <b className="font-semibold mr-1">2026</b>Linaraya
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handlePromptSubmit("Tell me about certificates")}
+                    className="px-2.5 py-1 text-[11px] font-mono rounded-t-md border-t border-x border-[var(--surface-border)] bg-[var(--surface)] text-[var(--ink-muted)] hover:text-[var(--ink)] cursor-pointer"
+                  >
+                    <span className="mr-1">📜 IT Specialist</span>HTML and CSS
+                  </button>
+                </div>
+
+                {/* Chat Input Field */}
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    handlePromptSubmit(inputValue);
+                  }}
+                  className="relative flex items-center w-full rounded-2xl border border-[var(--surface-border)] bg-[var(--surface)] shadow-xs px-4 py-2.5 focus-within:border-[var(--ink-muted)] transition-all"
+                >
+                  <input
+                    type="text"
+                    value={inputValue}
+                    onChange={(e) => setInputValue(e.target.value)}
+                    placeholder="show me your work"
+                    className="w-full bg-transparent text-sm text-[var(--ink)] placeholder-[var(--ink-subtle)] focus:outline-none pr-12 font-sans"
+                  />
+
+                  {/* Circular Teal Send Button */}
+                  <button
+                    type="submit"
+                    className="absolute right-2.5 w-8 h-8 rounded-full bg-teal-700 hover:bg-teal-800 text-white flex items-center justify-center transition-all focus:outline-none cursor-pointer shadow-xs active:scale-95"
+                    aria-label="Send: show me your work"
+                  >
+                    <ArrowUp className="w-4 h-4 stroke-[2.5]" />
+                  </button>
+                </form>
+
+                {/* Monospace Helper Hint */}
+                <div className="flex justify-center pt-1">
+                  <span className="text-[10px] uppercase font-mono tracking-wider text-[var(--ink-subtle)] select-none">
+                    PRESS ↵ TO SEND
+                  </span>
+                </div>
+              </div>
+            )}
+          </motion.main>
+        ) : (
+          /* VIEW 2: EXPERIENCE / WORK HISTORY (Expanded max-w-5xl for wide horizontal card track) */
+          <motion.main
+            key="experience-view"
+            className="w-full flex-1"
+          >
+            <WorkHistory
+              onBack={() => {
+                sound.playPop();
+                setActiveView("home");
+              }}
+              userPromptText={userSubmittedPrompt}
+              userNameTag="PH Coral Kuwago"
+            />
+          </motion.main>
+        )}
+      </AnimatePresence>
+
+      {/* FOOTER STATUS BAR */}
+      <div
+        className={cn(
+          "w-full pt-8",
+          activeView === "experience" && "max-w-2xl mx-auto px-4 sm:px-6"
+        )}
+      >
+        <StatusFooter />
+      </div>
+    </div>
+  );
+}
