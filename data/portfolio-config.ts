@@ -96,7 +96,8 @@ export interface PortfolioConfig {
     email: string;
     linkedIn: string;
     github?: string;
-    twitter?: string;
+    facebook?: string;
+    instagram?: string;
     resumeUrl?: string;
   };
 }
@@ -236,10 +237,11 @@ export const PORTFOLIO_CONFIG: PortfolioConfig = {
   },
 
   contact: {
-    email: "pcofilada@example.com",
-    linkedIn: "https://linkedin.com/in/placeholder",
-    github: "https://github.com/placeholder",
-    twitter: "https://x.com/placeholder",
+    email: "floreshans.neust@gmail.com",
+    linkedIn: "https://www.linkedin.com/in/flores-hans-92b73925b/",
+    github: "https://github.com/hansencoder",
+    facebook: "https://www.facebook.com/h4n.zf/",
+    instagram: "https://www.instagram.com/dclimuel/",
     resumeUrl: "/resume.pdf",
   },
 };

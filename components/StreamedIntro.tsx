@@ -2,7 +2,8 @@
 
 import React, { useEffect, useState, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { User } from "lucide-react";
+import { User, MousePointer2 } from "lucide-react";
+import { LIVE_VISITOR_PROFILES } from "@/components/LiveVisitorCursors";
 import { sound } from "@/lib/sound";
 import { cn } from "@/lib/utils";
 
@@ -59,6 +60,9 @@ interface StreamedIntroProps {
   showPhoto?: boolean;
   showVisitorCount?: boolean;
   visitorCount?: number;
+  showCursors?: boolean;
+  onToggleCursors?: () => void;
+  visitorActivities?: Record<string, string>;
   onComplete?: () => void;
   data?: IntroData;
   speedMs?: number;
@@ -69,6 +73,9 @@ export function StreamedIntro({
   showPhoto = true,
   showVisitorCount = true,
   visitorCount = 11,
+  showCursors = true,
+  onToggleCursors,
+  visitorActivities = {},
   onComplete,
   data = DEFAULT_INTRO_DATA,
   speedMs = 30,
@@ -78,7 +85,9 @@ export function StreamedIntro({
   const [greetingIndex, setGreetingIndex] = useState<number>(0);
   const [clickCount, setClickCount] = useState<number>(0);
   const [imgError, setImgError] = useState<boolean>(false);
+  const [isVisitorListOpen, setIsVisitorListOpen] = useState<boolean>(false);
   const dismissTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const visitorPopoverRef = useRef<HTMLDivElement | null>(null);
 
   const greetings = data.avatarGreetings && data.avatarGreetings.length > 0
     ? data.avatarGreetings
@@ -127,6 +136,21 @@ export function StreamedIntro({
       if (dismissTimerRef.current) clearTimeout(dismissTimerRef.current);
     };
   }, []);
+
+  // Close live visitors popover on outside click
+  useEffect(() => {
+    if (!isVisitorListOpen) return;
+    const handleOutsideClick = (e: MouseEvent) => {
+      if (
+        visitorPopoverRef.current &&
+        !visitorPopoverRef.current.contains(e.target as Node)
+      ) {
+        setIsVisitorListOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handleOutsideClick);
+    return () => document.removeEventListener("mousedown", handleOutsideClick);
+  }, [isVisitorListOpen]);
 
   let remaining = visibleCount;
 
@@ -245,17 +269,85 @@ export function StreamedIntro({
             </AnimatePresence>
           </div>
 
-          {/* Green visitor counter pill on the right */}
+          {/* Interactive Green visitor counter pill on the right */}
           {showVisitorCount && (
-            <motion.div
-              initial={{ opacity: 0, x: 6 }}
-              animate={{ opacity: 1, x: 0 }}
-              transition={{ duration: 0.3 }}
-              className="flex items-center gap-1.5 text-xs font-mono text-[var(--ink-muted)] select-none"
-            >
-              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-              <span>{visitorCount} HERE</span>
-            </motion.div>
+            <div ref={visitorPopoverRef} className="relative">
+              <motion.button
+                type="button"
+                initial={{ opacity: 0, x: 6 }}
+                animate={{ opacity: 1, x: 0 }}
+                transition={{ duration: 0.3 }}
+                onClick={() => {
+                  sound.playPop();
+                  setIsVisitorListOpen((p) => !p);
+                }}
+                className="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-mono text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--surface)] border border-transparent hover:border-[var(--surface-border)] transition-all cursor-pointer select-none"
+                title="See who is here & toggle live cursors"
+                aria-expanded={isVisitorListOpen}
+              >
+                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+                <span>{visitorCount} HERE</span>
+              </motion.button>
+
+              {/* Live Visitors Roster Popover */}
+              <AnimatePresence>
+                {isVisitorListOpen && (
+                  <motion.div
+                    initial={{ opacity: 0, y: 6, scale: 0.96 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={{ opacity: 0, y: 4, scale: 0.96 }}
+                    transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+                    className="absolute right-0 top-9 z-50 w-64 rounded-2xl border border-[var(--surface-border)] bg-[var(--card)] shadow-lg p-3 space-y-2.5"
+                  >
+                    <div className="flex items-center justify-between pb-2 border-b border-[var(--surface-border)]">
+                      <span className="text-[11px] font-mono font-semibold text-[var(--ink)]">
+                        Online now ({visitorCount})
+                      </span>
+                      {onToggleCursors && (
+                        <button
+                          type="button"
+                          onClick={onToggleCursors}
+                          className={cn(
+                            "inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-mono border transition-colors cursor-pointer",
+                            showCursors
+                              ? "bg-emerald-500/15 border-emerald-500/40 text-emerald-700 dark:text-emerald-300"
+                              : "bg-[var(--surface)] border-[var(--surface-border)] text-[var(--ink-muted)]"
+                          )}
+                        >
+                          <MousePointer2 className="w-2.5 h-2.5" />
+                          <span>{showCursors ? "Cursors ON" : "Cursors OFF"}</span>
+                        </button>
+                      )}
+                    </div>
+
+                    <div className="max-h-52 overflow-y-auto no-scrollbar space-y-1.5">
+                      {LIVE_VISITOR_PROFILES.map((visitor) => (
+                        <div
+                          key={visitor.id}
+                          className="flex items-center justify-between gap-2 px-1.5 py-1 rounded-lg hover:bg-[var(--surface)] transition-colors"
+                        >
+                          <div className="flex items-center gap-2 min-w-0">
+                            <span
+                              style={{ backgroundColor: visitor.color }}
+                              className="w-2 h-2 rounded-full flex-shrink-0"
+                            />
+                            <span className="text-[11px] font-mono text-[var(--ink)] truncate">
+                              <span className="text-[var(--ink-subtle)] mr-1">
+                                {visitor.countryCode}
+                              </span>
+                              {visitor.name}
+                            </span>
+                          </div>
+                          <span className="text-[10px] font-sans text-[var(--ink-subtle)] truncate max-w-[92px]">
+                            {visitorActivities[visitor.id] || visitor.defaultActivity}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </div>
           )}
         </motion.div>
       )}

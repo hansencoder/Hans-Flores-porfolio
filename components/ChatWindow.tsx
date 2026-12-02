@@ -1,8 +1,9 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback } from "react";
+import { flushSync } from "react-dom";
 import { motion, AnimatePresence } from "framer-motion";
-import { ArrowUp, Sun, Moon, Volume2, VolumeX } from "lucide-react";
+import { ArrowUp, Sun, Moon, Volume2, VolumeX, MousePointer2 } from "lucide-react";
 import {
   ThinkingTrace,
   VIDEO_THINKING_STEPS,
@@ -10,15 +11,30 @@ import {
 import { StreamedIntro } from "@/components/StreamedIntro";
 import { WorkHistory } from "@/components/WorkHistory";
 import { LiveVisitorsMap } from "@/components/LiveVisitorsMap";
+import {
+  LiveVisitorCursors,
+  LIVE_VISITOR_PROFILES,
+} from "@/components/LiveVisitorCursors";
 import { StatusFooter } from "@/components/StatusFooter";
 import { PORTFOLIO_CONFIG } from "@/data/portfolio-config";
 import { sound } from "@/lib/sound";
 import { cn } from "@/lib/utils";
 
 export function ChatWindow() {
-  // Theme & Mute states
+  // Theme, Mute & Live AI Cursors states
   const [isDark, setIsDark] = useState<boolean>(false);
   const [isMuted, setIsMuted] = useState<boolean>(false);
+  const [showCursors, setShowCursors] = useState<boolean>(true);
+  const [visitorActivities, setVisitorActivities] = useState<Record<string, string>>({});
+
+  const toggleCursors = useCallback(() => {
+    sound.playPop();
+    setShowCursors((p) => !p);
+  }, []);
+
+  const handleActivityUpdate = useCallback((updates: Record<string, string>) => {
+    setVisitorActivities((prev) => ({ ...prev, ...updates }));
+  }, []);
 
   useEffect(() => {
     if (isDark) {
@@ -27,6 +43,62 @@ export function ChatWindow() {
       document.documentElement.classList.remove("dark");
     }
   }, [isDark]);
+
+  const toggleTheme = (e: React.MouseEvent<HTMLButtonElement>) => {
+    sound.playPop();
+    const nextIsDark = !isDark;
+
+    const prefersReducedMotion = window.matchMedia(
+      "(prefers-reduced-motion: reduce)"
+    ).matches;
+
+    const doc = document as Document & {
+      startViewTransition?: (callback: () => void) => {
+        ready: Promise<void>;
+        finished: Promise<void>;
+      };
+    };
+
+    if (!doc.startViewTransition || prefersReducedMotion) {
+      setIsDark(nextIsDark);
+      return;
+    }
+
+    const rect = e.currentTarget.getBoundingClientRect();
+    const x = rect.left + rect.width / 2;
+    const y = rect.top + rect.height / 2;
+    const endRadius = Math.hypot(
+      Math.max(x, window.innerWidth - x),
+      Math.max(y, window.innerHeight - y)
+    );
+
+    const transition = doc.startViewTransition(() => {
+      document.documentElement.classList.toggle("dark", nextIsDark);
+      flushSync(() => {
+        setIsDark(nextIsDark);
+      });
+    });
+
+    transition.ready
+      .then(() => {
+        document.documentElement.animate(
+          {
+            clipPath: [
+              `circle(0px at ${x}px ${y}px)`,
+              `circle(${endRadius}px at ${x}px ${y}px)`,
+            ],
+          },
+          {
+            duration: 600,
+            easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+            pseudoElement: "::view-transition-new(root)",
+          }
+        );
+      })
+      .catch(() => {
+        // Ignore aborted transition if toggled rapidly
+      });
+  };
 
   const toggleMute = () => {
     const next = !isMuted;
@@ -131,8 +203,31 @@ export function ChatWindow() {
         activeView === "home" ? "max-w-2xl px-4 sm:px-6" : "w-full overflow-x-hidden"
       )}
     >
+      {/* AI Live Visitor Cursors Overlay */}
+      <LiveVisitorCursors
+        enabled={showCursors && showVisitorBadge}
+        activeView={activeView}
+        onActivityUpdate={handleActivityUpdate}
+      />
+
       {/* Floating Utilities in Top Corner */}
       <div className="fixed top-4 right-4 sm:top-6 sm:right-6 z-50 flex items-center gap-1 bg-[var(--surface)]/80 backdrop-blur-xs border border-[var(--surface-border)] rounded-full px-2 py-1 shadow-2xs">
+        <button
+          type="button"
+          onClick={toggleCursors}
+          className={cn(
+            "p-1 rounded-full transition-colors focus:outline-none cursor-pointer",
+            showCursors
+              ? "text-emerald-600 dark:text-emerald-400 hover:text-emerald-700 dark:hover:text-emerald-300"
+              : "text-[var(--ink-subtle)] hover:text-[var(--ink)]"
+          )}
+          title={showCursors ? "Hide live visitor cursors" : "Show live visitor cursors"}
+          aria-label="Toggle live visitor cursors"
+          aria-pressed={showCursors}
+        >
+          <MousePointer2 className="w-3.5 h-3.5" />
+        </button>
+
         <button
           type="button"
           onClick={toggleMute}
@@ -145,10 +240,7 @@ export function ChatWindow() {
 
         <button
           type="button"
-          onClick={() => {
-            sound.playPop();
-            setIsDark((p) => !p);
-          }}
+          onClick={toggleTheme}
           className="p-1 rounded-full text-[var(--ink-muted)] hover:text-[var(--ink)] transition-colors focus:outline-none cursor-pointer"
           title={isDark ? "Light mode" : "Dark mode"}
           aria-label="Toggle theme"
@@ -191,7 +283,10 @@ export function ChatWindow() {
               isStarted={isIntroStarted}
               showPhoto={showPhoto}
               showVisitorCount={showVisitorBadge}
-              visitorCount={11}
+              visitorCount={LIVE_VISITOR_PROFILES.length}
+              showCursors={showCursors}
+              onToggleCursors={toggleCursors}
+              visitorActivities={visitorActivities}
               data={{
                 avatarUrl: PORTFOLIO_CONFIG.intro.avatarUrl,
                 avatarInitials: PORTFOLIO_CONFIG.intro.avatarInitials,

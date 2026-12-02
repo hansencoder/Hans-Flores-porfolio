@@ -91,6 +91,10 @@
   --live-pulse: oklch(0.72 0.20 142);
 }
 
+html {
+  background-color: var(--background);
+}
+
 body {
   background-color: var(--background);
   color: var(--ink);
@@ -100,6 +104,21 @@ body {
   min-height: 100vh;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+/* Circular Theme Reveal (View Transitions API) */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+::view-transition-old(root) {
+  z-index: 1;
+}
+
+::view-transition-new(root) {
+  z-index: 9999;
 }
 
 .font-mono {
