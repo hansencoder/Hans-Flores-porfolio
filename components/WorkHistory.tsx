@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useLayoutEffect, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   ChevronRight,
@@ -20,6 +20,7 @@ import {
   Award,
 } from "lucide-react";
 import { Card } from "@/components/ui/card";
+import { ProjectScreenshots } from "@/components/ProjectScreenshots";
 import { PORTFOLIO_CONFIG, WorkEntryConfig, HackathonEntryConfig } from "@/data/portfolio-config";
 import { sound } from "@/lib/sound";
 
@@ -112,17 +113,31 @@ function useDragScroll<T extends HTMLElement>() {
   return ref;
 }
 
+interface PromptOriginRect {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+}
+
 interface WorkHistoryProps {
   onBack: () => void;
   userPromptText?: string;
   userNameTag?: string;
+  promptOriginRect?: PromptOriginRect | null;
 }
 
 export function WorkHistory({
   onBack,
   userPromptText = "show me your work",
   userNameTag = "PH Coral Kuwago",
+  promptOriginRect = null,
 }: WorkHistoryProps) {
+  // Refs for GPU-composited dual-axis FLIP glide (separate X/Y curves = silky smooth C∞ arc)
+  const promptYRef = useRef<HTMLDivElement>(null);
+  const promptXRef = useRef<HTMLDivElement>(null);
+  const promptBgRef = useRef<HTMLSpanElement>(null);
+
   // Experience search thinking sequence states
   const [searchStep, setSearchStep] = useState<number>(0);
   const [searchTimer, setSearchTimer] = useState<string>("0.0s");
@@ -140,6 +155,66 @@ export function WorkHistory({
   const roles = PORTFOLIO_CONFIG.workHistory;
   const hackathons = PORTFOLIO_CONFIG.hackathons;
   const education = PORTFOLIO_CONFIG.education;
+
+  // GPU-composited dual-axis FLIP flight:
+  // Separate smooth bezier curves on Y and X produce a seamless, kink-free curved flow
+  // off the main thread while the rose pill background fades in via pure GPU opacity
+  useLayoutEffect(() => {
+    const elY = promptYRef.current;
+    const elX = promptXRef.current;
+    const elBg = promptBgRef.current;
+    if (!elY || !elX || !promptOriginRect) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+
+    const destRect = elX.getBoundingClientRect();
+    const dx = promptOriginRect.left - destRect.left;
+    const dy =
+      promptOriginRect.top +
+      promptOriginRect.height / 2 -
+      (destRect.top + destRect.height / 2);
+
+    if (Math.hypot(dx, dy) < 2) return;
+
+    const animY = elY.animate(
+      [
+        { transform: `translate3d(0px, ${dy}px, 0)` },
+        { transform: "translate3d(0px, 0px, 0)" },
+      ],
+      {
+        duration: 720,
+        easing: "cubic-bezier(0.16, 1, 0.3, 1)",
+        fill: "both",
+      }
+    );
+
+    const animX = elX.animate(
+      [
+        { transform: `translate3d(${dx}px, 0px, 0)` },
+        { transform: "translate3d(0px, 0px, 0)" },
+      ],
+      {
+        duration: 800,
+        easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+        fill: "both",
+      }
+    );
+
+    const animBg = elBg?.animate(
+      [{ opacity: 0 }, { opacity: 1 }],
+      {
+        duration: 500,
+        delay: 140,
+        easing: "cubic-bezier(0.16, 1, 0.3, 1)",
+        fill: "both",
+      }
+    );
+
+    return () => {
+      animY.cancel();
+      animX.cancel();
+      animBg?.cancel();
+    };
+  }, [promptOriginRect]);
 
   // Experience reasoning ticker: 0.0s -> 0.4s -> 0.7s -> Done
   useEffect(() => {
@@ -180,22 +255,16 @@ export function WorkHistory({
   };
 
   return (
-    <motion.div
-      initial={{ opacity: 0, filter: "blur(6px)" }}
-      animate={{ opacity: 1, filter: "blur(0px)" }}
-      exit={{ opacity: 0, filter: "blur(6px)" }}
-      transition={{ duration: 0.4, ease: [0.2, 0.8, 0.2, 1] }}
-      className="space-y-8 pt-2 pb-20 w-full"
-    >
+    <div className="space-y-8 pt-2 pb-20 w-full">
       {/* =====================================================================
           TOP HEADER: BACK BUTTON & USER CHAT BUBBLE (Centered Column)
           ===================================================================== */}
       <div className="max-w-2xl mx-auto px-4 sm:px-6 w-full flex items-start justify-between gap-4">
         {/* Back Button */}
         <motion.button
-          initial={{ opacity: 0, x: -10 }}
+          initial={{ opacity: 0, x: -8 }}
           animate={{ opacity: 1, x: 0 }}
-          transition={{ duration: 0.3 }}
+          transition={{ duration: 0.45, delay: 0.24, ease: [0.16, 1, 0.3, 1] }}
           type="button"
           onClick={onBack}
           className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-[var(--surface-border)] bg-[var(--surface)] hover:bg-[var(--surface-hover)] text-xs font-mono text-[var(--ink)] shadow-2xs transition-colors cursor-pointer select-none"
@@ -205,21 +274,41 @@ export function WorkHistory({
           <span className="text-[10px] text-[var(--ink-subtle)] ml-1">Esc</span>
         </motion.button>
 
-        {/* User Message Bubble */}
-        <motion.div
-          initial={{ opacity: 0, y: 35, scale: 0.95 }}
-          animate={{ opacity: 1, y: 0, scale: 1 }}
-          transition={{ duration: 0.4, ease: [0.2, 0.8, 0.2, 1] }}
-          className="flex flex-col items-end"
-        >
-          <span className="text-[10px] font-mono text-rose-500 mb-1 select-none font-medium">
+        {/* User Message Bubble — pure GPU dual-axis glide from the exact input bar position */}
+        <div className="flex flex-col items-end">
+          <motion.span
+            initial={{ opacity: 0, y: 4 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.38, delay: 0.42, ease: [0.16, 1, 0.3, 1] }}
+            className="text-[10px] font-mono text-rose-500 mb-1 select-none font-medium"
+          >
             {userNameTag}
-          </span>
-          <div className="rounded-2xl px-4 py-2 bg-rose-50 dark:bg-rose-950/40 border border-rose-200/60 dark:border-rose-900/40 text-xs sm:text-sm font-sans text-[var(--ink)] shadow-2xs">
-            {userPromptText}
+          </motion.span>
+          <div ref={promptYRef} style={{ willChange: "transform" }}>
+            <div
+              ref={promptXRef}
+              style={{ willChange: "transform" }}
+              className="relative rounded-2xl px-4 py-2 text-xs sm:text-sm font-sans text-[var(--ink)]"
+            >
+              <span
+                ref={promptBgRef}
+                aria-hidden="true"
+                style={{ willChange: "opacity" }}
+                className="absolute inset-0 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200/60 dark:border-rose-900/40 shadow-2xs pointer-events-none"
+              />
+              <span className="relative z-10">{userPromptText}</span>
+            </div>
           </div>
-        </motion.div>
+        </div>
       </div>
+
+      {/* Main Content Body — flows in gently right beneath the arriving prompt */}
+      <motion.div
+        initial={{ opacity: 0, y: 24 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.6, delay: 0.26, ease: [0.16, 1, 0.3, 1] }}
+        className="space-y-8 w-full"
+      >
 
       {/* =====================================================================
           SECTION 1: PROJECTS (Full-Bleed Horizontal Track)
@@ -302,7 +391,7 @@ export function WorkHistory({
                 {roles.map((role) => (
                   <div
                     key={role.id}
-                    className="flex-shrink-0 w-[310px] sm:w-[460px] flex flex-col justify-between"
+                    className="flex-shrink-0 w-[320px] sm:w-[540px] flex flex-col justify-between"
                   >
                     {/* Role Card */}
                     <Card className="h-full border border-[var(--surface-border)] hover:border-[var(--ink-muted)] bg-[var(--surface)]/90 rounded-2xl p-6 sm:p-7 space-y-4 transition-all hover:-translate-y-1 shadow-xs hover:shadow-md">
@@ -333,6 +422,14 @@ export function WorkHistory({
                             </div>
                           ))}
                         </div>
+                      )}
+
+                      {/* Horizontally scrollable project screenshots + full-screen lightbox */}
+                      {role.screenshots && role.screenshots.length > 0 && (
+                        <ProjectScreenshots
+                          projectName={role.shortName || role.company}
+                          screenshots={role.screenshots}
+                        />
                       )}
                     </Card>
 
@@ -636,6 +733,7 @@ export function WorkHistory({
           )}
         </AnimatePresence>
       </section>
-    </motion.div>
+      </motion.div>
+    </div>
   );
 }

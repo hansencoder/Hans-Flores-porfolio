@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback, useRef } from "react";
 import { flushSync } from "react-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { ArrowUp, Sun, Moon, Volume2, VolumeX, MousePointer2 } from "lucide-react";
@@ -126,12 +126,20 @@ export function ChatWindow() {
   const [inputValue, setInputValue] = useState<string>("show me your work");
   const [userSubmittedPrompt, setUserSubmittedPrompt] = useState<string>("show me your work");
   const [isInputHovered, setIsInputHovered] = useState<boolean>(false);
+  const [promptOriginRect, setPromptOriginRect] = useState<{
+    left: number;
+    top: number;
+    width: number;
+    height: number;
+  } | null>(null);
+  const promptFormRef = useRef<HTMLFormElement | null>(null);
 
   // Keyboard shortcut: Esc to go back
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape" && activeView === "experience") {
         sound.playPop();
+        setPromptOriginRect(null);
         setActiveView("home");
       }
     };
@@ -188,21 +196,32 @@ export function ChatWindow() {
     setInputValue("show me your work");
   };
 
-  const handlePromptSubmit = (promptText = inputValue) => {
+  const handlePromptSubmit = (
+    promptText = inputValue,
+    sourceEl?: HTMLElement | null
+  ) => {
     const query = promptText.trim() || "show me your work";
+    const originEl = sourceEl || promptFormRef.current;
+    if (originEl) {
+      const r = originEl.getBoundingClientRect();
+      setPromptOriginRect({
+        left: r.left,
+        top: r.top,
+        width: r.width,
+        height: r.height,
+      });
+    } else {
+      setPromptOriginRect(null);
+    }
+
     sound.playChime();
     setUserSubmittedPrompt(query);
+    window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
     setActiveView("experience");
-    window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
   return (
-    <div
-      className={cn(
-        "relative min-h-screen flex flex-col justify-between pt-8 sm:pt-12 pb-10 mx-auto w-full transition-all duration-300",
-        activeView === "home" ? "max-w-2xl px-4 sm:px-6" : "w-full overflow-x-hidden"
-      )}
-    >
+    <div className="relative min-h-screen flex flex-col justify-between pt-8 sm:pt-12 pb-10 mx-auto w-full overflow-x-hidden">
       {/* AI Live Visitor Cursors Overlay */}
       <LiveVisitorCursors
         enabled={showCursors && showVisitorBadge}
@@ -249,22 +268,23 @@ export function ChatWindow() {
         </button>
       </div>
 
-      {/* DYNAMIC VIEW ROUTER */}
-      <AnimatePresence mode="wait">
-        {activeView === "home" ? (
-          /* VIEW 1: HOME CHAT WINDOW (Compact max-w-2xl, Thought for 3s anchored at top) */
-          <motion.main
-            key="home-view"
-            initial={{ opacity: 0, filter: "blur(6px)" }}
-            animate={{ opacity: 1, filter: "blur(0px)" }}
-            exit={{
-              opacity: 0,
-              filter: "blur(8px)",
-              y: -12,
-              transition: { duration: 0.35, ease: [0.2, 0.8, 0.2, 1] },
-            }}
-            className="w-full flex-1 flex flex-col justify-start space-y-5"
-          >
+      {/* DYNAMIC VIEW ROUTER (Overlapping transition so submitted text glides smoothly without disappearing) */}
+      <div className="relative w-full flex-1 flex flex-col">
+        <AnimatePresence mode="popLayout" initial={false}>
+          {activeView === "home" ? (
+            /* VIEW 1: HOME CHAT WINDOW (Compact max-w-2xl, Thought for 3s anchored at top) */
+            <motion.main
+              key="home-view"
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{
+                opacity: 0,
+                y: -22,
+                transition: { duration: 0.36, ease: [0.16, 1, 0.3, 1] },
+              }}
+              transition={{ duration: 0.36, ease: [0.16, 1, 0.3, 1] }}
+              className="w-full max-w-2xl mx-auto px-4 sm:px-6 flex-1 flex flex-col justify-start space-y-5 pointer-events-auto"
+            >
             {/* 1. INITIAL THINKING SEQUENCE */}
             <ThinkingTrace
               currentStepIndex={currentStepIndex}
@@ -327,14 +347,14 @@ export function ChatWindow() {
                 >
                   <button
                     type="button"
-                    onClick={() => handlePromptSubmit("Tell me about Linaraya")}
+                    onClick={(e) => handlePromptSubmit("Tell me about Linaraya", e.currentTarget)}
                     className="px-2.5 py-1 text-[11px] font-mono rounded-t-md border-t border-x border-[var(--surface-border)] bg-[var(--surface)] text-[var(--ink-muted)] hover:text-[var(--ink)] cursor-pointer"
                   >
                     <b className="font-semibold mr-1">2026</b>Linaraya
                   </button>
                   <button
                     type="button"
-                    onClick={() => handlePromptSubmit("Tell me about certificates")}
+                    onClick={(e) => handlePromptSubmit("Tell me about certificates", e.currentTarget)}
                     className="px-2.5 py-1 text-[11px] font-mono rounded-t-md border-t border-x border-[var(--surface-border)] bg-[var(--surface)] text-[var(--ink-muted)] hover:text-[var(--ink)] cursor-pointer"
                   >
                     <span className="mr-1">📜 IT Specialist</span>HTML and CSS
@@ -343,9 +363,10 @@ export function ChatWindow() {
 
                 {/* Chat Input Field */}
                 <form
+                  ref={promptFormRef}
                   onSubmit={(e) => {
                     e.preventDefault();
-                    handlePromptSubmit(inputValue);
+                    handlePromptSubmit(inputValue, e.currentTarget);
                   }}
                   className="relative flex items-center w-full rounded-2xl border border-[var(--surface-border)] bg-[var(--surface)] shadow-xs px-4 py-2.5 focus-within:border-[var(--ink-muted)] transition-all"
                 >
@@ -354,7 +375,10 @@ export function ChatWindow() {
                     value={inputValue}
                     onChange={(e) => setInputValue(e.target.value)}
                     placeholder="show me your work"
-                    className="w-full bg-transparent text-sm text-[var(--ink)] placeholder-[var(--ink-subtle)] focus:outline-none pr-12 font-sans"
+                    className={cn(
+                      "w-full bg-transparent text-sm text-[var(--ink)] placeholder-[var(--ink-subtle)] focus:outline-none pr-12 font-sans",
+                      activeView !== "home" && "opacity-0"
+                    )}
                   />
 
                   {/* Circular Teal Send Button */}
@@ -375,32 +399,35 @@ export function ChatWindow() {
                 </div>
               </div>
             )}
-          </motion.main>
-        ) : (
-          /* VIEW 2: EXPERIENCE / WORK HISTORY (Expanded max-w-5xl for wide horizontal card track) */
-          <motion.main
-            key="experience-view"
-            className="w-full flex-1"
-          >
-            <WorkHistory
-              onBack={() => {
-                sound.playPop();
-                setActiveView("home");
+            </motion.main>
+          ) : (
+            /* VIEW 2: EXPERIENCE / PROJECTS (Full-bleed horizontal tracks with centered max-w-2xl column) */
+            <motion.main
+              key="experience-view"
+              exit={{
+                opacity: 0,
+                y: 12,
+                transition: { duration: 0.26, ease: [0.16, 1, 0.3, 1] },
               }}
-              userPromptText={userSubmittedPrompt}
-              userNameTag="PH Coral Kuwago"
-            />
-          </motion.main>
-        )}
-      </AnimatePresence>
+              className="w-full flex-1"
+            >
+              <WorkHistory
+                onBack={() => {
+                  sound.playPop();
+                  setPromptOriginRect(null);
+                  setActiveView("home");
+                }}
+                userPromptText={userSubmittedPrompt}
+                userNameTag="PH Coral Kuwago"
+                promptOriginRect={promptOriginRect}
+              />
+            </motion.main>
+          )}
+        </AnimatePresence>
+      </div>
 
       {/* FOOTER STATUS BAR */}
-      <div
-        className={cn(
-          "w-full pt-8",
-          activeView === "experience" && "max-w-2xl mx-auto px-4 sm:px-6"
-        )}
-      >
+      <div className="w-full max-w-2xl mx-auto px-4 sm:px-6 pt-8">
         <StatusFooter />
       </div>
     </div>

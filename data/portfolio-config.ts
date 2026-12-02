@@ -11,6 +11,11 @@ export interface ThinkingStepConfig {
   placeholderTag: string;
 }
 
+export interface ProjectScreenshotConfig {
+  src: string;
+  label: string;
+}
+
 export interface WorkEntryConfig {
   id: string;
   tabLabel: string;
@@ -20,6 +25,7 @@ export interface WorkEntryConfig {
   role: string;
   caption: string;
   bullets?: string[];
+  screenshots?: ProjectScreenshotConfig[];
   techStack?: string[];
   externalUrl?: string;
 }
@@ -186,6 +192,15 @@ export const PORTFOLIO_CONFIG: PortfolioConfig = {
       bullets: [
         "Analyzed existing waste management processes and identified user needs and system requirements.",
         "Translated identified problems and requirements into functional features such as location-based reporting, hotspot analysis, and administrative monitoring.",
+      ],
+      screenshots: [
+        { src: "/projects/linaraya/01-landing.jpg", label: "Landing Page" },
+        { src: "/projects/linaraya/02-community-map.jpg", label: "Barangay Waste & Sanitation Map" },
+        { src: "/projects/linaraya/03-auth-login.png", label: "Sign In & Guest Reporting" },
+        { src: "/projects/linaraya/04-admin-dashboard.jpg", label: "Admin Operations Dashboard" },
+        { src: "/projects/linaraya/05-report-management.jpg", label: "Waste Report Management" },
+        { src: "/projects/linaraya/06-gis-monitor.jpg", label: "GIS Monitor & Hotspot Analysis" },
+        { src: "/projects/linaraya/07-analytics.jpg", label: "Analytics & Insights" },
       ],
       techStack: ["Next.js", "React", "Geospatial Mapping", "Analytics"],
       externalUrl: "https://example.com/linaraya",
